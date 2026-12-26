@@ -114,7 +114,7 @@ const fade = el('input', { type: 'range', id: 'fade', min: 0, max: 1, step: .05,
 let at = 0;
 group('Then and now', button('Add old photo', addPhoto), button('Next year', () => photos.length && showPhoto(at = (at + 1) % photos.length)), button('Hide', () => shown && map.removeLayer(shown)), fade);
 let metric = false, scale;
-document.querySelector('.leaflet-control-scale').remove();
+document.querySelector('.leaflet-control-scale')?.remove();
 const setScale = () => { if (scale) scale.remove(); scale = L.control.scale({ metric, imperial: !metric }).addTo(map); };
 group('Tools', button('Landowner guide', guide), button('Back up', backup), button('Miles / km', () => { metric = !metric; setScale(); }));
 $('#links').previousElementSibling.before(box); setScale();

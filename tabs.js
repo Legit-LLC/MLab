@@ -5,7 +5,7 @@
     Data: ['Gold data', 'Gold score', 'Gold scores', 'Downloads (this view)', 'More downloads', 'Human activity', 'Rules and sync', 'Sources'],
     Finds: ['Field log', 'Finds', 'Phone', 'Tone reader', 'Gold odds'], Photos: ['Then and now', 'Photo tools'], Settings: ['App', 'Help'] };
   for (const box of [...aside.children]) if (box.tagName === 'DIV' && box.firstElementChild?.tagName === 'H3') box.replaceWith(...box.children);
-  const title = aside.querySelector('h1'), status = document.getElementById('status'), bar = document.createElement('div');
+  const title = aside.querySelector('h1'), status = document.getElementById('status'), bar = Object.assign(document.createElement('div'), { id: 'tabs' });
   const panels = Object.fromEntries(Object.keys(WHERE).map(n => [n, document.createElement('div')]));
   let current = 'Map';
   for (const node of [...aside.children]) {

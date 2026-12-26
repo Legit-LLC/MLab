@@ -9,9 +9,11 @@ button{font:700 15px system-ui;min-height:44px;border:0;border-radius:10px;backg
 button.on{background:#FFD76A}a{color:#FFD76A;display:block;margin:6px 0}
 dialog{background:#47331D;color:#fff;border:3px solid #A8936F;border-radius:16px;width:360px}
 input,textarea{width:100%;box-sizing:border-box;font:15px system-ui;margin:4px 0}
+#zbox{position:fixed;right:14px;bottom:34px;z-index:1000;width:240px;background:#000;color:#FFD76A;border-radius:10px;padding:8px}#zbox input{accent-color:#FFD76A}@media print{#zbox{display:none}}
+#tabs{display:flex;gap:3px}#tabs button{flex:1;margin:4px 0;padding:0 2px;font-size:13px}
 </style></head><body>
 <aside>
-<h1>MLabW 0.10</h1>
+<h1>MLabW 0.11</h1>
 <h3>Map</h3><div id="layers"></div>
 <h3>Trip Packs</h3><button id="draw">Select area</button><p id="status"></p><div id="packs"></div>
 <h3>My markers</h3><button id="mark">Add marker</button><div id="marks"></div>
@@ -29,6 +31,7 @@ input,textarea{width:100%;box-sizing:border-box;font:15px system-ui;margin:4px 0
 <details><summary>Tone reader, odds, position</summary><p>Use All Tones mode. Calibrate with several Target IDs spread from low to high. Odds use your digs once 10 are near that ID. Find me uses Windows location.</p></details>
 </aside>
 <div id="map"></div>
+<div id="zbox"><span id="zl">Zoom 9.0</span><input id="zoom" type="range" min="3" max="18" step="0.1" value="9" aria-label="Map zoom"></div>
 <dialog id="d"></dialog>
 <script src="log.js"></script>
 <script src="node_modules/leaflet/dist/leaflet.js"></script>
@@ -37,7 +40,10 @@ const $ = s => document.querySelector(s);
 const load = k => JSON.parse(localStorage.getItem(k) || '[]');
 const store = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 let packs = load('packs'), marks = load('marks'), mode = '', first = null;
-const map = L.map('map').setView([61.6, -149.4], 9);
+const map = L.map('map', { zoomSnap: 0.1, zoomDelta: 0.25, wheelPxPerZoomLevel: 160 }).setView([61.6, -149.4], 9);
+const zs = $('#zoom');
+zs.oninput = () => map.setZoom(+zs.value);
+map.on('zoomend', () => { zs.value = map.getZoom(); $('#zl').textContent = 'Zoom ' + (+map.getZoom()).toFixed(1); });
 L.control.scale({ metric: false }).addTo(map);
 const layers = {};
 for (const n of ['topo', 'imagery', 'hillshade'])

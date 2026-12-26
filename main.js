@@ -112,7 +112,7 @@ app.whenReady().then(() => {
     const ip = Object.values(require('os').networkInterfaces()).flat().find(n => n.family === 'IPv4' && !n.internal);
     return { address: `${ip ? ip.address : 'no network'}:8765`, code };
   });
-  const win = new BrowserWindow({ width: 1280, height: 800, backgroundColor: '#47331D', autoHideMenuBar: true,
+  const win = new BrowserWindow({ width: 1280, height: 800, backgroundColor: '#47331D', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js') } });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) shell.openExternal(url);
