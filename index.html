@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>MLabW</title>
+<link rel="stylesheet" href="node_modules/leaflet/dist/leaflet.css">
+<style>
+body{margin:0;height:100vh;display:flex;background:#47331D;color:#fff;font:15px system-ui}
+aside{width:300px;padding:12px;overflow:auto;box-sizing:border-box}#map{flex:1;background:#5F6B47}
+h1{background:#000;border-radius:10px;padding:10px;margin:0;font-size:20px;color:#FFD76A}
+button{font:700 15px system-ui;min-height:44px;border:0;border-radius:10px;background:#A8936F;color:#000;padding:0 12px;margin:4px 4px 4px 0;cursor:pointer}
+button.on{background:#FFD76A}a{color:#FFD76A;display:block;margin:6px 0}
+dialog{background:#47331D;color:#fff;border:3px solid #A8936F;border-radius:16px;width:360px}
+input,textarea{width:100%;box-sizing:border-box;font:15px system-ui;margin:4px 0}
+</style></head><body>
+<aside>
+<h1>MLabW 0.10</h1>
+<h3>Map</h3><div id="layers"></div>
+<h3>Trip Packs</h3><button id="draw">Select area</button><p id="status"></p><div id="packs"></div>
+<h3>My markers</h3><button id="mark">Add marker</button><div id="marks"></div>
+<h3>Sources</h3><div id="links"></div>
+<h3>Help</h3>
+<details><summary>Trip Packs</summary><p>Trip Pack is our name for an area download. Press Select area, then click two opposite corners. Saving needs internet; viewing it later does not. Delete asks twice.</p></details>
+<details><summary>Markers</summary><p>Press Add marker, click the map, then type a note. Click a marker’s name to go to it.</p></details>
+<details><summary>Gold data</summary><p>Zoom to your area, then import a CSV. Only points inside the view are kept. Score this view shades evidence within half a mile. It is not a probability.</p></details>
+<details><summary>Boundaries and old photos</summary><p>Boundaries import from GeoJSON. An old photo is stretched over the current view, so line up the view first. Placement is rough.</p></details>
+<details><summary>Landowner guide, backup</summary><p>Write your own approach; it saves as you type. Back up saves packs, markers, data and your guide to one file, not map pieces or photos.</p></details>
+<details><summary>Digs and scores</summary><p>Record digs on the map. Four within 10 feet are flagged. Detectable uses placer mines and your gold digs. Learning starts after 10 gold and 10 other digs.</p></details>
+<details><summary>Align a photo</summary><p>Click a landmark on the photo, then the same one on the map, three times. Pick points far apart.</p></details>
+<details><summary>Downloads and sync</summary><p>Zoom to your area before downloading. BLM claims are federal only. Elevation map is saved inside new Trip Packs. Phone sync stays off until you turn it on.</p></details>
+<details><summary>Send to phone and activity finder</summary><p>Send Trip Packs saves a file for USB or offers packs over Wi-Fi. Find activity scans elevation in view. Mark at least 8 human and 8 Natural spots in view to train it.</p></details>
+<details><summary>Tone reader, odds, position</summary><p>Use All Tones mode. Calibrate with several Target IDs spread from low to high. Odds use your digs once 10 are near that ID. Find me uses Windows location.</p></details>
+</aside>
+<div id="map"></div>
+<dialog id="d"></dialog>
+<script src="log.js"></script>
+<script src="node_modules/leaflet/dist/leaflet.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const load = k => JSON.parse(localStorage.getItem(k) || '[]');
+const store = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+let packs = load('packs'), marks = load('marks'), mode = '', first = null;
+const map = L.map('map').setView([61.6, -149.4], 9);
+L.control.scale({ metric: false }).addTo(map);
+const layers = {};
+for (const n of ['topo', 'imagery', 'hillshade'])
+  layers[n] = L.tileLayer(`tiles://t/${n}/{z}/{y}/{x}`, { maxNativeZoom: 16, maxZoom: 18, attribution: 'USGS The National Map' });
+function show(n) {
+  Object.values(layers).forEach(l => map.removeLayer(l)); layers[n].addTo(map);
+  $('#layers').replaceChildren(...Object.keys(layers).map(k => button(k, () => show(k), k === n)));
+}
+function button(text, fn, on) {
+  const b = document.createElement('button'); b.textContent = text; b.onclick = fn; if (on) b.className = 'on'; return b;
+}
+function keys(b) {
+  const out = [];
+  for (let z = 8; z <= 15; z++) {
+    const p1 = map.project(b.nw, z).divideBy(256).floor(), p2 = map.project(b.se, z).divideBy(256).floor();
+    if ((p2.x - p1.x + 1) * (p2.y - p1.y + 1) > 8000) return null;
+    for (let x = p1.x; x <= p2.x; x++) for (let y = p1.y; y <= p2.y; y++)
+      for (const l in layers) out.push(`${l}/${z}/${y}/${x}`);
+  }
+  return out;
+}
+const pins = L.layerGroup().addTo(map);
+function draw() {
+  $('#packs').replaceChildren(...packs.map((p, i) => button(p.name, () => preview(i, 0))));
+  pins.clearLayers();
+  $('#marks').replaceChildren(...marks.map((m, i) => {
+    const row = document.createElement('div'), label = document.createElement('span');
+    label.textContent = m.note; L.circleMarker(m.at, { color: '#000', fillColor: '#FFD76A', fillOpacity: 1 }).bindTooltip(label).addTo(pins);
+    row.append(button(m.note, () => map.setView(m.at, 15)), button('✕', () => { if (confirm('Delete this marker?')) { marks.splice(i, 1); store('marks', marks); draw(); } }));
+    return row;
+  }));
+}
+function preview(i, step) {
+  const p = packs[i], d = $('#d'), h = document.createElement('h2'), info = document.createElement('p'), row = document.createElement('div');
+  h.textContent = p.name;
+  info.textContent = ['About ' + p.mb + ' MB.', 'Delete this Trip Pack?', 'Are you sure? This cannot be undone.'][step];
+  const keep = step ? button('Keep it', () => preview(i, 0)) : button('Open map', () => { d.close(); map.fitBounds([p.nw, p.se]); });
+  const del = button(['Delete', 'Yes, delete', 'Delete for good'][step], async () => {
+    if (step < 2) return preview(i, step + 1);
+    const used = new Set(packs.filter((_, j) => j !== i).flatMap(q => keys(q)));
+    await window.mlab.remove(keys(p).filter(k => !used.has(k)));
+    packs.splice(i, 1); store('packs', packs); d.close(); draw();
+  });
+  row.append(...(step === 1 ? [del, keep] : [keep, del]));
+  d.replaceChildren(h, info, row, ...(step ? [] : [button('Close', () => d.close())]));
+  if (!d.open) d.showModal();
+}
+function ask(title, done) {
+  const d = $('#d'), h = document.createElement('h3'), input = document.createElement('input');
+  h.textContent = title;
+  d.replaceChildren(h, input, button('Save', () => { d.close(); done(input.value.trim() || 'Unnamed'); }), button('Cancel', () => d.close()));
+  d.showModal();
+}
+$('#draw').onclick = () => { mode = 'area'; first = null; $('#status').textContent = 'Click one corner of the area.'; };
+$('#mark').onclick = () => { mode = 'mark'; $('#status').textContent = 'Click the map to place the marker.'; };
+map.on('click', e => {
+  if (mode === 'mark') {
+    mode = ''; $('#status').textContent = '';
+    ask('Marker note', note => { marks.push({ note, at: e.latlng }); store('marks', marks); draw(); });
+  } else if (mode === 'area') {
+    if (!first) { first = e.latlng; $('#status').textContent = 'Click the opposite corner.'; return; }
+    mode = '';
+    const b = L.latLngBounds(first, e.latlng), area = { nw: b.getNorthWest(), se: b.getSouthEast() }, list = keys(area);
+    if (!list || list.length > 30000) { $('#status').textContent = 'That area is too large. Pick a smaller one.'; return; }
+    const mb = Math.max(1, Math.round(list.length * 0.025));
+    ask(`Name this Trip Pack (about ${mb} MB)`, async name => {
+      $('#status').textContent = `Downloading ${list.length} map pieces…`; $('#draw').disabled = true;
+      const failed = await window.mlab.save(list);
+      $('#draw').disabled = false;
+      $('#status').textContent = failed ? `Saved, but ${failed} pieces failed to download.` : 'Saved.';
+      packs.push({ name, mb, ...area }); store('packs', packs); draw();
+    });
+  }
+});
+for (const [t, u] of [['EarthExplorer','https://earthexplorer.usgs.gov/'],['The National Map','https://apps.nationalmap.gov/'],['3D viewer','https://apps.nationalmap.gov/viewer/'],['TNM Downloader','https://apps.nationalmap.gov/downloader/#/'],['3DEP elevation','https://apps.nationalmap.gov/3depdem/'],['Geologic maps','https://ngmdb.usgs.gov/ngmdb/ngmdb_home.html'],['Alaska DGGS','https://dggs.alaska.gov/maps-data/'],['Mat-Su MyProperty','https://myproperty.matsu.gov/'],['Mat-Su property search','https://property.matsu.gov/search/commonsearch.aspx?mode=realprop'],['Agisoft Metashape','https://www.agisoft.com/features/professional-edition/']]) {
+  const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.textContent = t; $('#links').append(a);
+}
+show('topo'); draw();
+</script>
+<script src="extra.js"></script>
+<script src="more.js"></script>
+<script src="online.js"></script>
+<script src="v5.js"></script>
+<script src="v6.js"></script>
+<script src="v10.js"></script>
+<script src="tabs.js"></script></body></html>

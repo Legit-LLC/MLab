@@ -1,0 +1,16 @@
+{
+  "name": "mlabw",
+  "productName": "MLabW",
+  "version": "0.10.0",
+  "description": "MLab for Windows",
+  "author": "Legit LLC",
+  "main": "main.js",
+  "scripts": { "dist": "electron-builder --win nsis --publish never" },
+  "dependencies": { "leaflet": "1.9.4", "gifenc": "1.0.3" },
+  "devDependencies": { "electron": "33.2.0", "electron-builder": "25.1.8" },
+  "build": {
+    "appId": "com.legitllc.mlabw",
+    "files": ["main.js", "preload.js", "index.html", "extra.js", "more.js", "online.js", "v5.js", "v6.js", "log.js", "tabs.js", "v10.js"],
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}
